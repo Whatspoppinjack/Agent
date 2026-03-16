@@ -4,6 +4,7 @@ import bodyParser from 'body-parser';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import contractRoutes from './routes/contracts.js';
+import datasetRoutes from './routes/datasets.js';
 
 dotenv.config();
 
@@ -16,7 +17,10 @@ app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
-// Database Connection (optional for demo)
+// In-memory storage for demo
+let contractsCache = [];
+
+// Database Connection
 mongoose.connect(MONGODB_URI, {
   serverSelectionTimeoutMS: 5000,
   connectTimeoutMS: 5000
@@ -50,6 +54,7 @@ app.get('/api/stats', async (req, res) => {
 
 // API Routes
 app.use('/api/contracts', contractRoutes);
+app.use('/api/datasets', datasetRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

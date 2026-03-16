@@ -14,7 +14,7 @@ mongoose.connect(MONGODB_URI)
   .catch(err => console.error('✗ MongoDB connection error:', err));
 
 // API Configuration
-const SAM_API_URL = 'https://api.sam.gov/opportunities/v2/search';
+const SAM_API_URL = 'https://api.sam.gov/opportunities/v1/search';
 const SAM_API_KEY = process.env.SAM_API_KEY || '';
 
 /**
@@ -33,13 +33,17 @@ async function fetchSAMContracts() {
     const params = {
       api_key: SAM_API_KEY,
       limit: 100,
-      sort: '-modifiedDate'
+      status: 'active'
     };
 
-    const response = await axios.get(SAM_API_URL, { params });
-    console.log(`✓ Retrieved ${response.data.opportunitiesData?.length || 0} opportunities from SAM.gov`);
+    const response = await axios.get(SAM_API_URL, { params, timeout: 10000 });
     
-    return response.data.opportunitiesData || [];
+    if (response.data && response.data.data) {
+      console.log(`✓ Retrieved ${response.data.data.length} opportunities from SAM.gov`);
+      return response.data.data;
+    } else {
+      return [];
+    }
   } catch (error) {
     console.error('Error fetching from SAM.gov:', error.message);
     return [];
@@ -65,22 +69,22 @@ async function fetchFedBizOppsContracts() {
 }
 
 /**
- * Normalize contract data
+ * Normalize contract data from SAM.gov API
  */
 function normalizeContractData(contract) {
   return {
-    id: contract.opportunityID || contract.noticeId || Date.now().toString(),
+    id: contract.id || contract.opportunityID || contract.noticeId || Date.now().toString(),
     title: contract.title || contract.opportunityTitle || 'Untitled',
     description: contract.description || contract.solicitationNumber || '',
-    agency: contract.agencyName || contract.department || '',
+    agency: contract.department || contract.agencyName || contract.agency || '',
     contractingOffice: contract.officeAddress || '',
-    deadline: contract.responseDeadLine || contract.archiveDate,
-    amount: contract.estimatedAmount || 0,
-    status: contract.archivedStatus === 'Yes' ? 'closed' : 'open',
+    deadline: contract.deadline || contract.responseDeadLine || contract.responseDeadline,
+    amount: contract.amount || contract.estimatedAmount || 0,
+    status: contract.status || (contract.archivedStatus === 'Yes' ? 'closed' : 'open'),
     source: 'SAM.gov',
-    sourceUrl: `https://sam.gov/opp/${contract.opportunityID || contract.noticeId}`,
-    naics: contract.naicsCode ? [contract.naicsCode] : [],
-    setAsides: contract.setAsideType ? [contract.setAsideType] : []
+    sourceUrl: contract.url || contract.sourceUrl || `https://sam.gov/opp/${contract.id || contract.opportunityID}`,
+    naics: contract.naicsCode ? [contract.naicsCode] : contract.naics || [],
+    setAsides: contract.setAsideType ? [contract.setAsideType] : contract.setAsides || []
   };
 }
 
